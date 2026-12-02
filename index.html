@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusPulse | Rapido-Style Smart Transit</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <span class="pulse-dot"></span>
+      <h1>Campus<span>Pulse</span></h1>
+      <small id="activeRoleBadge">Student Mode</small>
+    </div>
+
+    <nav class="role-tabs">
+      <button class="tab-btn active" data-role="student">🎓 Student</button>
+      <button class="tab-btn" data-role="driver">🚌 Driver</button>
+      <button class="tab-btn" data-role="admin">🛡️ Admin</button>
+    </nav>
+
+    <div class="sim-controls">
+      <button id="qrModalBtn" class="btn-outline">📱 2 QR Passes</button>
+      <button id="toggleSimBtn" class="btn-outline">⏸️</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar (Compact Controls & Logs) -->
+    <aside class="sidebar">
+      <!-- 1. STUDENT SIDEBAR -->
+      <section id="student-panel" class="role-section active">
+        <div class="card">
+          <label class="label">Select Bus Route</label>
+          <select id="busSelect" class="input-field"></select>
+
+          <label class="label" style="margin-top: 12px;">Your Pickup Stop</label>
+          <select id="stopSelect" class="input-field"></select>
+        </div>
+
+        <div class="card">
+          <div class="toggle-row">
+            <div>
+              <strong>Riding Today?</strong>
+              <p class="muted-sm">Updates live bus headcount</p>
+            </div>
+            <input type="checkbox" id="ridingTodayToggle" checked class="switch" />
+          </div>
+
+          <button id="smartAlarmBtn" class="btn-primary full-width">
+            ⏰ Arm "5-Min Before" Alarm
+          </button>
+        </div>
+
+        <div class="card">
+          <h3>📢 Live Route & Speed Feed</h3>
+          <div id="alertFeed" class="feed-box"></div>
+        </div>
+      </section>
+
+      <!-- 2. DRIVER SIDEBAR -->
+      <section id="driver-panel" class="role-section">
+        <div class="card">
+          <h3>🚌 Driver Console</h3>
+          <p class="muted-sm">Zero extra hardware—streams from phone GPS.</p>
+          <label class="label" style="margin-top: 10px;">Assigned Bus</label>
+          <select id="driverBusSelect" class="input-field"></select>
+
+          <div class="speed-row">
+            <span class="muted-sm">Speed (Limit 60 km/h):</span>
+            <strong id="driverSpeedText" class="speed-tag">0 km/h</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <button id="btnSeats" class="btn-success full-width">🟢 Seats Available</button>
+          <button id="btnFull" class="btn-warning full-width">🔴 Bus Full / Standing</button>
+          <button id="btnTraffic" class="btn-danger full-width">⚠️ Broadcast Traffic Delay</button>
+          <button id="btnTestOverspeed" class="btn-danger full-width">🚨 Test Overspeed (78 km/h)</button>
+          <button id="btnRealGps" class="btn-outline full-width">📍 Lock My Phone GPS</button>
+        </div>
+
+        <div class="card">
+          <h3>🔔 Student Hold Requests</h3>
+          <div id="driverAlerts" class="feed-box">
+            <p class="muted-sm">No hold requests right now.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ADMIN SIDEBAR -->
+      <section id="admin-panel" class="role-section">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="muted-sm">Active Buses</span>
+            <h2 id="totalBusesStat">3</h2>
+          </div>
+          <div class="stat-box">
+            <span class="muted-sm">Speed Alerts</span>
+            <h2 id="overspeedCountStat" style="color: #ef4444;">0</h2>
+          </div>
+        </div>
+
+        <div class="card merge-card">
+          <h3>🧠 Smart Route Merge Engine</h3>
+          <p id="mergeSuggestionText" class="muted-sm">Analyzing today's load...</p>
+          <button id="executeMergeBtn" class="btn-primary full-width" style="margin-top: 10px;">
+            ⚡ Merge Low-Load Routes
+          </button>
+        </div>
+
+        <div class="card">
+          <h3>📡 Live Fleet Monitor</h3>
+          <div id="adminFleetList" class="fleet-list"></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Map + Rapido-Style Floating Bottom Card -->
+    <section class="map-container">
+      <div id="map"></div>
+
+      <!-- Rapido-Style Floating Ride Sheet -->
+      <div id="rapidoFloatingCard" class="rapido-card">
+        <div class="rapido-top">
+          <div>
+            <span class="rapido-pill">LIVE TRACKING</span>
+            <h3 id="rapidoBusTitle">Bus #01 • Sakchi → Campus</h3>
+            <p id="busStatusText" class="muted-sm">Arriving smoothly at your stop</p>
+          </div>
+          <div class="rapido-eta-box">
+            <span id="liveEta">-- min</span>
+            <small>ETA</small>
+          </div>
+        </div>
+
+        <!-- Route Progress Bar -->
+        <div class="progress-track">
+          <div id="routeProgressBar" class="progress-fill" style="width: 25%;"></div>
+        </div>
+
+        <div class="rapido-bottom">
+          <div class="rapido-chips">
+            <span id="crowdBadge" class="badge green">Seats Available</span>
+            <span id="studentSpeedText" class="speed-tag">42 km/h</span>
+          </div>
+          <button id="holdBusBtn" class="btn-rapido">
+            🏃‍♂️ Hold Bus (60s)
+          </button>
+        </div>
+      </div>
+
+      <div id="toastNotification" class="toast hidden"></div>
+    </section>
+  </main>
+
+  <!-- 2 QR Passes Modal -->
+  <div id="qrModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>📱 Role-Locked QR Access</h3>
+        <button id="closeQrBtn" class="btn-outline">✖</button>
+      </div>
+      <p class="muted-sm" style="margin-bottom: 14px;">
+        Student QR sirf Student view kholega; Driver QR sirf Driver controls kholega.
+      </p>
+
+      <div class="qr-grid">
+        <div class="qr-box">
+          <h4>🎓 Student QR</h4>
+          <div id="studentQrCanvas" class="qr-code"></div>
+          <button id="launchStudentQrBtn" class="btn-primary full-width" style="margin-top: 8px;">
+            Open Student Only
+          </button>
+        </div>
+
+        <div class="qr-box">
+          <h4>🚌 Driver QR</h4>
+          <div id="driverQrCanvas" class="qr-code"></div>
+          <button id="launchDriverQrBtn" class="btn-warning full-width" style="margin-top: 8px;">
+            Open Driver Only
+          </button>
+        </div>
+      </div>
+
+      <button id="unlockAllRolesBtn" class="btn-outline full-width" style="margin-top: 14px;">
+        🔓 Unlock All Tabs (Demo)
+      </button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
